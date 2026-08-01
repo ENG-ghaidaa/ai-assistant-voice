@@ -1,5 +1,24 @@
+# Virtual Environment
 venv/
+.env/
+
+# Python cache files
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
+
+# Environment variables (API keys)
 .env
+
+# Generated audio files
 *.mp3
+*.wav
+
+# IDE files
+.vscode/
+.idea/
+
+# System files
+.DS_Store
+Thumbs.db
