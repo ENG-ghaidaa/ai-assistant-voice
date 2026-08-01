@@ -1,151 +1,341 @@
 """
-Simple voice assistant example (STT → LLM → TTS).
+AI Voice Assistant
 
-Steps implemented:
-1) Record from microphone and transcribe (SpeechRecognition + Google Web Speech by default)
-2) Send text to an LLM (OpenAI by default if OPENAI_API_KEY is set)
-3) Speak the LLM reply using pyttsx3 and optionally save an MP3 via gTTS
+Workflow:
+1. Speech-to-Text:
+   Capture user's voice and convert it into text.
 
-Notes:
-- pyaudio may require system dependencies (portaudio). On Linux use apt/brew on macOS.
-- For local STT alternatives, replace transcribe_audio() implementation (Whisper/VOSK).
+2. LLM Processing:
+   Send text to Cohere AI and generate a response.
+
+3. Text-to-Speech:
+   Convert AI response into voice.
+
 """
+
 import os
 import time
 import logging
+
 from dotenv import load_dotenv
 
 import speech_recognition as sr
+import cohere
 import pyttsx3
 from gtts import gTTS
 
-# Optional OpenAI LLM
-try:
-    import openai
-except Exception:
-    openai = None
 
+# Load environment variables
 load_dotenv()
 
+
+# Logging setup
 logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger("voice-assistant")
+
+logger = logging.getLogger("AI-Voice-Assistant")
+
+
+# -----------------------------
+# Initialize Text To Speech
+# -----------------------------
 
 engine = pyttsx3.init()
-engine.setProperty("rate", 150)
 
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
-LLM_PROVIDER = os.getenv("LLM_PROVIDER", "OpenAI")
-
-if OPENAI_API_KEY and openai and LLM_PROVIDER.lower() == "openai":
-    openai.api_key = OPENAI_API_KEY
-    logger.info("OpenAI key loaded — LLM enabled.")
-else:
-    if not OPENAI_API_KEY:
-        logger.info("No OPENAI_API_KEY found — LLM step will echo or use placeholder.")
-    else:
-        logger.warning("openai package not available — LLM step will be skipped.")
+engine.setProperty(
+    "rate",
+    150
+)
 
 
-def transcribe_audio(timeout=6, phrase_time_limit=10, language="en-US"):
-    """Record from microphone and transcribe using Google Web Speech API via SpeechRecognition."""
-    r = sr.Recognizer()
+# -----------------------------
+# Initialize Cohere
+# -----------------------------
+
+COHERE_API_KEY = os.getenv("COHERE_API_KEY")
+
+
+if not COHERE_API_KEY:
+    raise ValueError(
+        "COHERE_API_KEY is missing. Add it to .env file"
+    )
+
+
+co = cohere.Client(
+    COHERE_API_KEY
+)
+
+
+# -----------------------------
+# Speech To Text
+# -----------------------------
+
+def speech_to_text():
+
+    recognizer = sr.Recognizer()
+
+
     with sr.Microphone() as source:
-        logger.info("Adjusting for ambient noise (1s)... please be quiet")
-        r.adjust_for_ambient_noise(source, duration=1)
-        print("Listening... speak now")
+
+        print("\nListening...")
+
+        recognizer.adjust_for_ambient_noise(
+            source,
+            duration=1
+        )
+
+
         try:
-            audio = r.listen(source, timeout=timeout, phrase_time_limit=phrase_time_limit)
+
+            audio = recognizer.listen(
+                source,
+                timeout=6,
+                phrase_time_limit=10
+            )
+
+
         except sr.WaitTimeoutError:
-            logger.info("No speech detected within timeout.")
+
             return ""
 
+
     try:
-        text = r.recognize_google(audio, language=language)
-        logger.info("Transcribed: %s", text)
+
+        text = recognizer.recognize_google(
+            audio,
+            language="en-US"
+        )
+
+
+        print(
+            "You:",
+            text
+        )
+
+
         return text
+
+
+
     except sr.UnknownValueError:
-        logger.info("Could not understand audio.")
+
+        print(
+            "Could not understand audio"
+        )
+
         return ""
-    except sr.RequestError as e:
-        logger.error("Recognition request failed: %s", e)
+
+
+
+    except sr.RequestError:
+
+        print(
+            "Speech recognition service unavailable"
+        )
+
         return ""
 
 
-def llm_process(prompt_text):
-    """Send prompt_text to an LLM and return the reply string. Uses OpenAI if configured."""
-    if LLM_PROVIDER.lower() == "openai" and OPENAI_API_KEY and openai:
-        try:
-            resp = openai.ChatCompletion.create(
-                model="gpt-3.5-turbo",
-                messages=[{"role": "user", "content": prompt_text}],
-                max_tokens=256,
-                temperature=0.6,
-            )
-            reply = resp["choices"][0]["message"]["content"].strip()
-            logger.info("LLM reply: %s", reply)
-            return reply
-        except Exception as e:
-            logger.error("LLM request failed: %s", e)
-            return "Sorry, I couldn't generate a reply due to an error."
-    else:
-        # Fallback behavior if no LLM configured
-        logger.info("LLM not configured — using echo fallback.")
-        return "I heard: " + prompt_text
+
+# -----------------------------
+# Cohere LLM
+# -----------------------------
+
+def generate_response(text):
+
+    print(
+        "\nProcessing with Cohere..."
+    )
 
 
-def tts_speak(text):
-    if not text:
-        return
-    engine.say(text)
+    try:
+
+        response = co.chat(
+
+            model="command-a-03-2025",
+
+            message=text
+
+        )
+
+
+        answer = response.text
+
+
+        print(
+            "Assistant:",
+            answer
+        )
+
+
+        return answer
+
+
+
+    except Exception as e:
+
+
+        logger.error(e)
+
+
+        return (
+            "Sorry, I cannot answer right now."
+        )
+
+
+
+# -----------------------------
+# Text To Speech
+# -----------------------------
+
+def speak(text):
+
+
+    print(
+        "Speaking..."
+    )
+
+
+    engine.say(
+        text
+    )
+
     engine.runAndWait()
 
 
-def tts_save_mp3(text, filename="response.mp3", lang="en"):
-    try:
-        tts = gTTS(text=text, lang=lang)
-        tts.save(filename)
-        logger.info("Saved mp3: %s", filename)
-    except Exception as e:
-        logger.error("Failed to save mp3 via gTTS: %s", e)
+
+# Save response as MP3
+
+def save_audio(text):
+
+    filename = (
+        "assistant_response_"
+        + str(int(time.time()))
+        + ".mp3"
+    )
 
 
-def is_exit_command(text):
-    if not text:
-        return False
-    t = text.strip().lower()
-    return any(word in t for word in ["stop", "exit", "quit", "bye", "goodbye"])
+    audio = gTTS(
 
+        text=text,
+
+        lang="en"
+
+    )
+
+
+    audio.save(
+        filename
+    )
+
+
+    print(
+        "Audio saved:",
+        filename
+    )
+
+
+
+# -----------------------------
+# Exit commands
+# -----------------------------
+
+def should_exit(text):
+
+    words = [
+
+        "exit",
+
+        "quit",
+
+        "stop",
+
+        "bye"
+
+    ]
+
+
+    return any(
+
+        word in text.lower()
+
+        for word in words
+
+    )
+
+
+
+# -----------------------------
+# Main Program
+# -----------------------------
 
 def main():
-    logger.info("Starting voice assistant. Say 'stop' to exit.")
-    time.sleep(0.5)
-    greeting = "Hello — how can I help you?"
-    print(greeting)
-    tts_speak(greeting)
+
+
+    print(
+        "AI Voice Assistant Started"
+    )
+
+
+    speak(
+        "Hello, how can I help you?"
+    )
+
+
 
     while True:
-        user_text = transcribe_audio(language="en-US")
+
+
+        user_text = speech_to_text()
+
+
+
         if not user_text:
+
             continue
 
-        if is_exit_command(user_text):
-            bye = "Goodbye. Session ended."
-            print(bye)
-            tts_speak(bye)
+
+
+        if should_exit(user_text):
+
+
+            speak(
+                "Goodbye"
+            )
+
             break
 
-        reply = llm_process(user_text)
 
-        print("Assistant:", reply)
-        tts_speak(reply)
 
-        timestamp = int(time.time())
-        mp3_name = f"response_{timestamp}.mp3"
-        tts_save_mp3(reply, filename=mp3_name, lang="en")
+        answer = generate_response(
+            user_text
+        )
+
+
+
+        speak(
+            answer
+        )
+
+
+
+        save_audio(
+            answer
+        )
+
+
 
 
 if __name__ == "__main__":
+
+
     try:
+
         main()
+
+
     except KeyboardInterrupt:
-        logger.info("Session ended by Ctrl+C")
+
+
+        print(
+            "\nAssistant stopped"
+        )
