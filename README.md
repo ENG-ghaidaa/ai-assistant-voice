@@ -1,37 +1,97 @@
-# AI Assistant Voice
+# AI Voice Assistant
 
-A simple AI voice assistant that demonstrates the full flow: Speech-to-Text (STT) → LLM processing → Text-to-Speech (TTS).
+A Voice-to-Voice AI Assistant that implements the complete workflow:
 
-Features
-- Capture microphone audio and transcribe to text (SpeechRecognition + Google Web Speech API by default)
-- Send transcribed text to a Large Language Model (OpenAI used by default) to generate a reply
-- Convert the reply into audible speech (pyttsx3 for local playback) and optionally save to MP3 via gTTS
+Speech-to-Text (STT) → LLM Processing → Text-to-Speech (TTS)
 
-Requirements
-- Python 3.8+
-- A working microphone
-- (Optional) An OpenAI API key if you want to use OpenAI as the LLM
+This project receives voice input from the user, converts it into text, sends the text to a Large Language Model using Cohere API to generate a response, then converts the generated response back into speech.
 
-Quickstart
-1. Create and activate a virtual environment:
-   python -m venv venv
-   source venv/bin/activate  # macOS / Linux
-   venv\Scripts\activate     # Windows
+## Features
 
-2. Install dependencies:
-   pip install -r requirements.txt
+- Capture audio input from the user's microphone.
+- Convert speech into text using SpeechRecognition.
+- Process user text using Cohere Large Language Model.
+- Convert AI-generated responses into speech using pyttsx3.
+- Save generated voice responses as MP3 files using gTTS.
+- Secure API key management using environment variables.
 
-3. Create a .env file from .env.example and add your OPENAI_API_KEY if you want LLM integration.
+## Project Workflow
 
-4. Run:
-   python main.py
+### 1. Speech-to-Text (STT)
 
-Notes
-- The default STT (SpeechRecognition using Google Web Speech) requires internet. You can swap transcribe_audio() to use Whisper, VOSK, or another STT engine.
-- pyttsx3 provides offline TTS playback. gTTS is used to save MP3 files (requires internet).
+The assistant receives voice input through the microphone.
 
-Security and privacy
-- Keep your API keys secret. Do not commit real keys to the repository. Use the .env file or environment variables.
+The SpeechRecognition library processes the audio and converts the user's speech into written text using Google Web Speech API.
 
-License
-This project is provided under the MIT License. See LICENSE for details.
+Example:
+
+User voice:
+"How does artificial intelligence work?"
+
+Converted text:
+
+"How does artificial intelligence work?"
+
+---
+
+### 2. LLM Processing
+
+The converted text is sent to the Cohere Large Language Model API.
+
+Cohere analyzes the user's request and generates a suitable response.
+
+Example:
+
+Input:
+
+"What is machine learning?"
+
+Output:
+
+"Machine learning is a branch of artificial intelligence that allows computers to learn from data."
+
+---
+
+### 3. Text-to-Speech (TTS)
+
+The generated response from Cohere is converted into audio.
+
+The project uses:
+
+- pyttsx3 for voice playback.
+- gTTS for generating MP3 audio files.
+
+The user can listen to the assistant response through the computer speakers.
+
+---
+
+# Technologies Used
+
+| Technology | Purpose |
+|------------|---------|
+| Python | Main programming language |
+| SpeechRecognition | Speech-to-Text conversion |
+| Cohere API | Large Language Model processing |
+| pyttsx3 | Text-to-Speech playback |
+| gTTS | Save speech as MP3 |
+| python-dotenv | Manage environment variables |
+
+---
+
+# Requirements
+
+Before running the project, make sure you have:
+
+- Python 3.8 or higher
+- Working microphone
+- Internet connection
+- Cohere API Key
+
+---
+
+# Installation
+
+## 1. Clone Repository
+
+```bash
+git clone https://github.com/ENG-ghaidaa/ai-assistant-voice.git
